@@ -42,9 +42,11 @@ def get_status():
     data.setdefault("complimentary_members", 0)
     data["total_members"] = int(data["paid_members"]) + int(data["complimentary_members"])
     data.setdefault("prize_pool_kes", int(data["paid_members"]) * ENTRY_KES)
+    # Preserve the exact percentage share to two decimal places. Flooring to
+    # whole shillings understated the published prize shares for small pools.
     data["prizes"] = [
         {"position": i, "share_percent": pct,
-         "amount_kes": int(data["prize_pool_kes"]) * pct // 100}
+         "amount_kes": round(int(data["prize_pool_kes"]) * pct / 100, 2)}
         for i, pct in enumerate(PRIZE_SHARES, 1)
     ]
     return data
