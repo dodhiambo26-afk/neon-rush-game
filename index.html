@@ -532,7 +532,7 @@ const BACKEND_URL="https://neon-rush-game-backend.onrender.com";
 const tg=window.Telegram?.WebApp;
 const initData=tg?.initData||"";
 const requestedMode=new URLSearchParams(location.search).get("mode")||"free";
-const gameMode=["mega","tournament_10k","tournament_1k"].includes(requestedMode)?requestedMode:"free";
+const gameMode=["mega","tournament_10k","tournament_1k","fan_zone"].includes(requestedMode)?requestedMode:"free";
 
 const $=id=>document.getElementById(id);
 
