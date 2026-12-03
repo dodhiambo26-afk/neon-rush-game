@@ -87,7 +87,6 @@ footer{text-align:center;color:#6f88a8;font-size:11px;padding:25px}
 <button data-page="performance">Performance</button>
 <button data-page="banned">Moderation</button>
 <button data-page="tournament">Tournament</button>
-<button data-page="megaTournament">100K Mega Tournament</button>
 <button data-page="history">Game history</button>
 <button data-page="notifications">Notifications</button>
 <button data-page="activity">Admin activity</button>
@@ -99,9 +98,9 @@ footer{text-align:center;color:#6f88a8;font-size:11px;padding:25px}
 <h2>Dashboard overview</h2>
 <div class="grid">
 <div class="stat"><small>Registered players</small><strong id="playersCount">—</strong></div>
-<div class="stat"><small>10,000-player tournament</small><strong id="capacity10kCount">—</strong></div>
-<div class="stat"><small>1,000-player tournament</small><strong id="capacity1kCount">—</strong></div>
-<div class="stat"><small>Total 1K + 10K admitted</small><strong id="totalCapacityCount">—</strong></div>
+<div class="stat"><small>1,000-player tournament admitted</small><strong id="capacity1kCount">—</strong></div>
+<div class="stat"><small>Fan Zone paid entries</small><strong id="fanZonePaidCount">—</strong></div>
+<div class="stat"><small>Fan Zone paid prize pool</small><strong id="fanZonePoolCount">—</strong></div>
 <div class="stat"><small>Stars collected</small><strong id="starsCount">—</strong></div>
 <div class="stat"><small>Payments</small><strong id="paymentsCount">—</strong></div>
 </div>
@@ -308,31 +307,9 @@ These actions do not charge Telegram Stars.
 </section>
 
 <section id="capacityTournaments">
-<h2>10,000-player and 1,000-player tournaments</h2>
-<div class="notice">Both tournaments start automatically at their own capacity. Paid entries and complimentary admin entries count toward the target. Complimentary players are eligible for the same top-five prizes. Payment history is retained if access is revoked.</div>
+<h2>1,000-Player Tournament</h2>
+<div class="notice">Launches automatically when 1,000 players are admitted. Paid and complimentary entries count toward the launch target. Complimentary players are prize-eligible. The administrator controls the running period, and additional entries are accepted while the tournament is active.</div>
 <div class="panel">
-<h3>10,000-player tournament</h3>
-<div id="capacityStatus10k">Loading...</div>
-<label>Initial running period (hours, 1–720; set before launch)</label>
-<input id="capacityDuration10k" type="number" min="1" max="720" value="24">
-<button class="action" onclick="setCapacityDuration('tournament_10k')">Save 10K running period</button>
-<label>Extend active tournament by (hours, 1–720)</label>
-<input id="capacityExtend10k" type="number" min="1" max="720" value="24">
-<button class="action" onclick="extendCapacityDuration('tournament_10k')">Extend active 10K tournament</button>
-<label>Player Telegram ID</label>
-<input id="capacityGrant10k" type="number" min="1" placeholder="Telegram ID">
-<button class="action" onclick="grantCapacityMember('tournament_10k')">Grant complimentary 10K entry</button>
-<button class="action" onclick="loadCapacityTournament('tournament_10k')">Refresh 10K details and members</button>
-<div id="capacityMembers10k"></div>
-<h4>Resolve a stale M-Pesa reservation (admin only)</h4>
-<label>Player Telegram ID</label><input id="reservationPlayer10k" type="number" min="1" placeholder="Telegram ID">
-<label>Pending transaction ID (internal)</label><input id="reservationTxn10k" type="text" placeholder="Transaction ID">
-<label>Reason for release</label><input id="reservationReason10k" type="text" placeholder="e.g. Daraja confirmed failed / stale hold" maxlength="500">
-<button class="action danger" onclick="releaseCapacityReservation('tournament_10k')">Release reservation</button>
-<div class="notice">This only frees the held tournament slot. It does not refund or cancel a payment. Confirm transaction status first.</div>
-</div>
-<div class="panel">
-<h3>1,000-player tournament</h3>
 <div id="capacityStatus1k">Loading...</div>
 <label>Initial running period (hours, 1–720; set before launch)</label>
 <input id="capacityDuration1k" type="number" min="1" max="720" value="24">
@@ -366,31 +343,6 @@ These actions do not charge Telegram Stars.
 <input id="fanZoneRevoke" type="number" min="1" placeholder="Telegram ID to revoke">
 <button class="action danger" onclick="revokeFanZone()">Revoke complimentary entry</button>
 <div id="fanZoneMembers" class="panel">Members and standings appear here.</div>
-</section>
-
-<section id="megaTournament">
-<h2>100K Mega Tournament</h2>
-<div class="notice">
-<strong>Automatic launch rule</strong>
-<p>The tournament starts automatically when 100,000 unique players are admitted, including paid M-Pesa/PayPal entries and admin-granted complimentary entries. Pending, failed and duplicate payments do not count. Players may continue joining while the tournament is active. There is no manual start button.</p>
-</div>
-<div id="megaTournamentStatus" class="panel">Loading Mega Tournament status...</div>
-<h3>Manually add a player</h3>
-<p class="muted">Enter the player's Telegram ID. Complimentary access counts toward the 100,000 total-player launch target, but is recorded separately and does not generate payment revenue.</p>
-<input id="megaGrantPlayerId" type="number" min="1" step="1" placeholder="Player Telegram ID">
-<button class="action" onclick="grantMegaMember()">Grant Mega Tournament access</button>
-<h3>Mega Tournament members</h3>
-<button class="action" onclick="loadMegaMembers()">Refresh member list</button>
-<div id="megaMembersList" class="panel">Loading Mega Tournament members...</div>
-<h3>Set tournament duration before automatic launch</h3>
-<label for="megaDurationHours">Tournament duration (hours)</label>
-<input id="megaDurationHours" type="number" min="1" max="720" value="24">
-<button class="action" onclick="saveMegaDuration()">Save initial duration</button>
-<h3>Extend an active tournament</h3>
-<label for="megaExtensionHours">Add time (hours)</label>
-<input id="megaExtensionHours" type="number" min="1" max="720" value="24">
-<button class="action" onclick="extendMegaTournament()">Add time to tournament</button>
-<p class="muted">Time controls are available only in the appropriate status: initial duration before launch; extensions while active. The start itself is automatic.</p>
 </section>
 
 <section id="history">
@@ -652,24 +604,20 @@ function renderJSON(id,data){
 
 async function loadOverview(){
  try{
-  const [d,t10k,t1k]=await Promise.all([
+  const [d,t1k,fz]=await Promise.all([
    api("/api/admin/overview"),
-   api("/api/admin/capacity-tournaments/tournament_10k"),
-   api("/api/admin/capacity-tournaments/tournament_1k")
+   api("/api/admin/capacity-tournaments/tournament_1k"),
+   api("/api/admin/fan-zone")
   ]);
   const s=d.stats||d;
-  const count10k=Number(t10k.total_members||0);
-  const count1k=Number(t1k.total_members||0);
-
   document.getElementById("playersCount").textContent=s.players??"—";
-  document.getElementById("capacity10kCount").textContent=count10k.toLocaleString("en-KE");
-  document.getElementById("capacity1kCount").textContent=count1k.toLocaleString("en-KE");
-  document.getElementById("totalCapacityCount").textContent=(count10k+count1k).toLocaleString("en-KE");
+  document.getElementById("capacity1kCount").textContent=Number(t1k.total_members||0).toLocaleString("en-KE");
+  document.getElementById("fanZonePaidCount").textContent=Number(fz.paid_members||0).toLocaleString("en-KE");
+  document.getElementById("fanZonePoolCount").textContent="KSh "+Number(fz.prize_pool_kes||0).toLocaleString("en-KE");
   document.getElementById("starsCount").textContent=s.stars??"—";
   document.getElementById("paymentsCount").textContent=s.payments??"—";
-
   document.getElementById("systemInfo").textContent=
-   "Backend connected • 1K and 10K tournament status loaded • Admin authentication active";
+   "Backend connected • 1K and Fan Zone status loaded • Admin authentication active";
 
  }catch(e){
   showMessage(e.message);
@@ -1121,10 +1069,7 @@ async function loadBanned(){
 }
 
 async function loadCapacityTournaments(){
- await Promise.all([
-  loadCapacityTournament("tournament_10k"),
-  loadCapacityTournament("tournament_1k")
- ]);
+ await loadCapacityTournament("tournament_1k");
 }
 async function loadCapacityTournament(kind){
  const suffix=kind==="tournament_10k"?"10k":"1k";
