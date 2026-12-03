@@ -1529,22 +1529,66 @@ async function createRaceSession(){
 
 /* SAVE TOURNAMENT SCORE */
 
+function getPlayerRankFromData(data){
+ if(!data)return null;
+ const direct=data.player||data.my_rank||data.player_ranking||data.current_player;
+ if(direct&&(direct.rank??direct.position??direct.place)!=null)return direct;
+ const rows=data.leaderboard||data.top||data.scores||[];
+ const ids=[verifiedPlayer?.id,verifiedPlayer?.telegram_id,verifiedPlayer?.user_id].filter(v=>v!=null).map(String);
+ const username=String(verifiedPlayer?.username||"").replace(/^@/,"").toLowerCase();
+ const row=rows.find((item,i)=>{
+  const rowIds=[item.user_id,item.telegram_id,item.player_id,item.id].filter(v=>v!=null).map(String);
+  return rowIds.some(id=>ids.includes(id))||
+   (username&&String(item.username||"").replace(/^@/,"").toLowerCase()===username);
+ });
+ if(!row)return null;
+ return {...row,rank:row.rank??row.position??row.place??(rows.indexOf(row)+1)};
+}
+
+async function refreshPlayerPosition(){
+ const response=await fetch(
+  BACKEND_URL+"/api/leaderboard?mode="+encodeURIComponent(gameMode),
+  {headers:{"X-Telegram-Init-Data":initData},cache:"no-store"}
+ );
+ if(!response.ok)throw new Error("Leaderboard position is not available yet.");
+ const data=await response.json();
+ renderLeaderboard(data);
+ leaderboardLoaded=true;
+ const rank=getPlayerRankFromData(data);
+ if(rank){
+  const position=rank.rank??rank.position??rank.place;
+  $("gameRank").textContent="🏆 YOUR "+gameMode.replaceAll("_"," ").toUpperCase()+" POSITION: #"+position+
+   " | SCORE: "+Number(rank.score??rank.points??score).toLocaleString()+" PTS";
+  $("myRank").textContent="Your position: #"+position+
+   " | Best score: "+Number(rank.score??rank.points??score).toLocaleString();
+  return true;
+ }
+ $("gameRank").textContent="✅ Score saved. Your leaderboard position is being calculated; refresh the leaderboard shortly.";
+ return false;
+}
+
+/* SAVE TOURNAMENT SCORE */
 async function submitScore(){
  if(scoreSubmitted||gameMode==="free")return;
 
  if(!verifiedPlayer||!initData){
+  $("gameRank").textContent="Telegram verification is required to save your tournament score.";
+  $("gameRank").style.display="block";
   setStatus("Tournament score cannot be saved without Telegram verification.");
   return;
  }
 
  const duration=Math.floor((Date.now()-raceStartedAt)/1000);
-
  if(duration<5){
+  $("gameRank").textContent="This race was too short to submit.";
+  $("gameRank").style.display="block";
   setStatus("Race was too short to submit.");
   return;
  }
 
  setStatus("Saving your tournament score...");
+ $("gameRank").textContent="Submitting score and calculating your tournament position…";
+ $("gameRank").style.display="block";
  $("retrySave").style.display="none";
 
  try{
@@ -1563,33 +1607,32 @@ async function submitScore(){
     inputs:raceInputs
    })
   });
-
   const data=await r.json();
-
-  if(!r.ok){
-   throw new Error(data.detail||"Score could not be saved.");
-  }
+  if(!r.ok)throw new Error(data.detail||"Score could not be saved.");
 
   scoreSubmitted=true;
   renderLeaderboard(data);
-
-  const rank=data.player||data.my_rank||data.player_ranking;
-
-  $("gameRank").textContent=rank?
-   "Your "+gameMode+" tournament position: #"+
-   (rank.rank??rank.position??"—"):
-   "Your score has been submitted. Open the leaderboard to see your position.";
-
-  $("gameRank").style.display="block";
   $("leaderboardPanel").style.display="block";
-
+  const rank=getPlayerRankFromData(data);
+  if(rank){
+   const position=rank.rank??rank.position??rank.place;
+   $("gameRank").textContent="🏆 YOUR "+gameMode.replaceAll("_"," ").toUpperCase()+" POSITION: #"+position+
+    " | SCORE: "+Number(rank.score??rank.points??score).toLocaleString()+" PTS";
+  }else{
+   $("gameRank").textContent="✅ Score saved. Loading your tournament position…";
+   try{await refreshPlayerPosition();}
+   catch(positionError){
+    console.warn("Position refresh:",positionError);
+    $("gameRank").textContent="✅ Score saved: "+score.toLocaleString()+" points. Your position will appear here when the leaderboard refreshes.";
+   }
+  }
+  $("gameRank").style.display="block";
   setStatus("Tournament score saved successfully.");
-
-  // Refresh the participant count after a score is submitted.
   loadTournamentPlayerCount();
-
  }catch(e){
   console.error(e);
+  $("gameRank").textContent="⚠️ Score could not be confirmed: "+e.message+". Tap SAVE SCORE AGAIN to retry.";
+  $("gameRank").style.display="block";
   setStatus("Score not saved: "+e.message);
   $("retrySave").style.display="block";
  }
