@@ -1287,10 +1287,10 @@ def process_mpesa_callback(payload):
     uid = str(pending.get("telegram_id", ""))
     month_key = str(pending.get("month_key", ""))
     payment_type = str(pending.get("payment_type") or "")
-    if pending.get("provider") != "mpesa" or payment_type not in ("monthly_membership", "weekly_entry", "mega_tournament", "tournament_10k", "tournament_1k"):
+    if pending.get("provider") != "mpesa" or payment_type not in ("monthly_membership", "weekly_entry", "mega_tournament", "tournament_10k", "tournament_1k", "fan_zone"):
         return {"processed": False, "reason": "wrong_payment_type"}
     is_weekly = payment_type == "weekly_entry"
-    period_key = str(pending.get("session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k") else "month_key", ""))
+    period_key = str(pending.get("session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k", "fan_zone") else "month_key", ""))
 
     # Daraja callbacks must match both identifiers saved for this STK request.
     callback_merchant_id = str(callback.get("MerchantRequestID") or "")
@@ -1314,7 +1314,7 @@ def process_mpesa_callback(payload):
             receipt = str(values.get("MpesaReceiptNumber") or "").strip()
             callback_phone = str(values.get("PhoneNumber") or "").strip()
             expected_phone = str(pending.get("phone") or "").strip()
-            expected_amount = 25 if payment_type == "weekly_entry" else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
+            expected_amount = 25 if payment_type in ("weekly_entry", "fan_zone") else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
             if (
                 receipt
                 and _as_int(values.get("Amount"), -1) == expected_amount
@@ -1386,7 +1386,7 @@ def process_mpesa_callback(payload):
     callback_phone = str(metadata.get("PhoneNumber") or "").strip()
     expected_phone = str(pending.get("phone") or "").strip()
 
-    expected_amount = 25 if is_weekly else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
+    expected_amount = 25 if payment_type in ("weekly_entry", "fan_zone") else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
 
     def mark_review_required(reason, fields):
         """Move a still-pending payment to review atomically; never overwrite a terminal state."""
