@@ -1157,6 +1157,14 @@ def submit_score(
             for position, item in enumerate(ranked, start=1)
             if str(item.get("telegram_id")) == str(uid)
         ), None)
+    elif mode == "fan_zone":
+        ranked = fan_zone_tournament.leaderboard(1000)
+        data = [{**item, "rank": position, "display_name": item.get("username") or str(item.get("telegram_id"))}
+                for position, item in enumerate(ranked[:10], start=1)]
+        player = next(({"position": position, "rank": position, "score": item.get("score", 0)}
+                       for position, item in enumerate(ranked, start=1)
+                       if str(item.get("telegram_id")) == str(uid)),
+                      {"position": None, "score": 0, "display_name": None})
     elif mode == "mega":
         ranked = mega_tournament.leaderboard(100)
         leaderboard_data = [
@@ -1235,10 +1243,14 @@ def leaderboard(
         campaign = mega_tournament.get_status()
         session = {"key": mega_tournament.SESSION_KEY, "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
         has_access = mega_tournament.has_access(uid)
+    elif mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        session = {"key": "fan-zone-current", "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
+        has_access = fan_zone_tournament.has_access(uid)
     else:
         raise HTTPException(
             status_code=400,
-            detail="Leaderboard mode must be weekly, monthly or mega.",
+            detail="Leaderboard mode must be weekly, monthly, mega or fan_zone.",
         )
 
     if mode in ("tournament_10k", "tournament_1k"):
