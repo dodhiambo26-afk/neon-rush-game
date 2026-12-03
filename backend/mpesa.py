@@ -356,9 +356,12 @@ async def mpesa_callback(secret: str, request: Request):
                     text=(
                         "🎉 M-PESA PAYMENT CONFIRMED!\n\n"
                         + (
-                            "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\n\n"
-                            if result.get("payment_type") == "weekly_entry"
+                            "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for the top-three prize shares.\n\n"
+                            if result.get("payment_type") == "fan_zone"
                             else (
+                                "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\n\n"
+                                if result.get("payment_type") == "weekly_entry"
+                                else (
                                 "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\n\n"
                                 if result.get("payment_type") == "mega_tournament"
                                 else (
