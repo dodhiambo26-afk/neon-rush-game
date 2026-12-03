@@ -28,6 +28,7 @@ import database as db
 import notifications as notification_service
 import mega_tournament
 import capacity_tournaments
+import fan_zone_tournament
 from mpesa import initiate_stk_push
 from paypal_payments import create_paypal_order
 
@@ -147,20 +148,15 @@ def player_keyboard(uid):
             )
         ],
         [
-            InlineKeyboardButton("🏆 10,000-PLAYER TOURNAMENT — KSh 50", callback_data="capacity_info_tournament_10k")
+            InlineKeyboardButton("🏆 FAN ZONE TOURNAMENT — KSh 25", callback_data="fan_zone_info")
         ],
         [
             InlineKeyboardButton("🏆 1,000-PLAYER TOURNAMENT — KSh 50", callback_data="capacity_info_tournament_1k")
         ],
+        
         [
-            InlineKeyboardButton(
-                "🏆 100K MEGA TOURNAMENT — KSh 35",
-                callback_data="mega_info"
-            )
-        ],
-        [
-            InlineKeyboardButton("📊 10K LEADERBOARD", callback_data="capacity_leaderboard_tournament_10k"),
-            InlineKeyboardButton("📊 1K LEADERBOARD", callback_data="capacity_leaderboard_tournament_1k")
+            InlineKeyboardButton("📊 1K LEADERBOARD", callback_data="capacity_leaderboard_tournament_1k"),
+            InlineKeyboardButton("📊 FAN ZONE LEADERBOARD", callback_data="fan_zone_leaderboard")
         ],
         [
             InlineKeyboardButton(
