@@ -60,11 +60,9 @@ def set_duration(hours, admin_id):
     data = snap.to_dict() if snap.exists else {}
     if data.get("status", "active") != "active":
         raise ValueError("Only an active Fan Zone Tournament can have its duration set.")
-    started = data.get("started_at")
-    if not isinstance(started, datetime):
-        started = now
-    ref.set({"duration_hours": hours, "started_at": started,
-             "ends_at": started + timedelta(hours=hours),
+    # Admin setting the duration starts the configured countdown now.
+    ref.set({"duration_hours": hours,
+             "ends_at": now + timedelta(hours=hours),
              "duration_updated_at": now, "duration_updated_by": str(admin_id)}, merge=True)
     return get_status()
 
