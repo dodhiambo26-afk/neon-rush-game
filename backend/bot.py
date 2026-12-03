@@ -487,12 +487,16 @@ async def send_weekly_invoice(update, context):
 # LEADERBOARDS
 # ============================================================
 
+def format_fan_zone_kes(amount):
+    return f"{float(amount):,.2f}".rstrip("0").rstrip(".")
+
+
 async def fan_zone_information(update, context):
     query = update.callback_query
     await query.answer()
     uid = query.from_user.id
     status = fan_zone_tournament.get_status()
-    prizes = "\n".join(f"{p['position']}. {p['share_percent']}% — KSh {p['amount_kes']:,}" for p in status["prizes"])
+    prizes = "\n".join(f"{p['position']}. {p['share_percent']}% — KSh {format_fan_zone_kes(p['amount_kes'])}" for p in status["prizes"])
     text = ("🏆 FAN ZONE TOURNAMENT\n\nEntry: KSh 25 by M-Pesa only. Play after payment confirmation.\n"
             f"Paid entries: {status['paid_members']:,} | Complimentary: {status['complimentary_members']:,}\n"
             f"Prize pool: KSh {status['prize_pool_kes']:,}\n"
