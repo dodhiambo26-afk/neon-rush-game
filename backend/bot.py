@@ -492,16 +492,16 @@ async def fan_zone_information(update, context):
     await query.answer()
     uid = query.from_user.id
     status = fan_zone_tournament.get_status()
-    prizes = "\\n".join(f"{p['position']}. {p['share_percent']}% — KSh {p['amount_kes']:,}" for p in status["prizes"])
-    text = ("🏆 FAN ZONE TOURNAMENT\\n\\nEntry: KSh 25 by M-Pesa only. Play after payment confirmation.\\n"
-            f"Paid entries: {status['paid_members']:,} | Complimentary: {status['complimentary_members']:,}\\n"
-            f"Prize pool: KSh {status['prize_pool_kes']:,}\\n"
-            "Admin-granted entries are prize-eligible but do not add to the paid prize pool.\\n\\nTOP THREE\\n" + prizes)
+    prizes = "\n".join(f"{p['position']}. {p['share_percent']}% — KSh {p['amount_kes']:,}" for p in status["prizes"])
+    text = ("🏆 FAN ZONE TOURNAMENT\n\nEntry: KSh 25 by M-Pesa only. Play after payment confirmation.\n"
+            f"Paid entries: {status['paid_members']:,} | Complimentary: {status['complimentary_members']:,}\n"
+            f"Prize pool: KSh {status['prize_pool_kes']:,}\n"
+            "Admin-granted entries are prize-eligible but do not add to the paid prize pool.\n\nTOP THREE\n" + prizes)
     rows = []
     if status.get("status") == "active" and not fan_zone_tournament.has_access(uid):
         rows.append([InlineKeyboardButton("📱 PAY KSh 25 WITH M-PESA", callback_data="fan_zone_mpesa")])
     elif fan_zone_tournament.has_access(uid):
-        text += "\\n\\n✅ Entry confirmed."
+        text += "\n\n✅ Entry confirmed."
         rows.append([InlineKeyboardButton("🏁 PLAY FAN ZONE", web_app=WebAppInfo(url=f"{WEBAPP_URL}?mode=fan_zone"))])
     await query.message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
 
@@ -514,7 +514,7 @@ async def fan_zone_leaderboard_message(update, context):
     lines.extend(f"{i}. {html.escape(str(item.get('username') or item.get('telegram_id')))} — {int(item.get('score', 0)):,}" for i, item in enumerate(rows, 1))
     if not rows:
         lines.append("No verified scores yet.")
-    await query.message.reply_text("\\n".join(lines), parse_mode="HTML")
+    await query.message.reply_text("\n".join(lines), parse_mode="HTML")
 
 
 async def capacity_tournament_information(update, context, kind):
