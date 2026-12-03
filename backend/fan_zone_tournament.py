@@ -109,8 +109,6 @@ def confirm_mpesa_payment(uid, payment_id, receipt, pending_id):
         prior = next(t.get(payment_ref), None)
         pending = next(t.get(pending_ref), None)
         camp = next(t.get(campaign_ref), None)
-        if member is not None and member.exists:
-            return {"processed": False, "reason": "already_member"}
         if prior is not None and prior.exists:
             return {"processed": False, "reason": "duplicate_payment"}
         if pending is None or not pending.exists:
@@ -121,12 +119,15 @@ def confirm_mpesa_payment(uid, payment_id, receipt, pending_id):
         cd = camp.to_dict() if camp is not None and camp.exists else {}
         if cd.get("status", "active") != "active":
             return {"processed": False, "reason": "tournament_finished"}
+        existing_member = member.to_dict() if member is not None and member.exists else {}
+        if existing_member and existing_member.get("source") != "admin":
+            return {"processed": False, "reason": "already_paid_member"}
         paid = int(cd.get("paid_members", 0)) + 1
-        free = int(cd.get("complimentary_members", 0))
+        free = max(0, int(cd.get("complimentary_members", 0)) - (1 if existing_member else 0))
         now = datetime.now(timezone.utc)
         t.set(member_ref, {"telegram_id": uid, "source": "mpesa", "joined_at": now,
                            "amount_kes": ENTRY_KES, "payment_id": str(payment_id),
-                           "mpesa_receipt": str(receipt)})
+                           "mpesa_receipt": str(receipt)}) 
         t.set(campaign_ref, {"paid_members": paid, "complimentary_members": free,
                              "total_members": paid + free, "prize_pool_kes": paid * ENTRY_KES,
                              "updated_at": now}, merge=True)
