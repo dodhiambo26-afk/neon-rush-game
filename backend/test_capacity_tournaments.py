@@ -73,7 +73,9 @@ class CapacityReservationSafetyTests(unittest.TestCase):
         self.assertIn('"reservation_missing_or_expired"', source)
         self.assertIn("expiry <= now", source)
         self.assertIn("expected_checkout_id", source)
-        self.assertIn("total + reserved_count > target", source)
+        self.assertIn("if status == \"waiting\" and total >= target:", source)
+        self.assertIn("if status not in (\"waiting\", \"active\"):", source)
+        self.assertIn("# The configured target is the automatic-start threshold, not a maximum.", source)
         self.assertIn("expected_checkout_id is not None", source)
 
     def test_all_three_payment_paths_reserve_capacity(self):

@@ -532,7 +532,7 @@ const BACKEND_URL="https://neon-rush-game-backend.onrender.com";
 const tg=window.Telegram?.WebApp;
 const initData=tg?.initData||"";
 const requestedMode=new URLSearchParams(location.search).get("mode")||"free";
-const gameMode=["mega","tournament_10k","tournament_1k"].includes(requestedMode)?requestedMode:"free";
+const gameMode=["mega","tournament_10k","tournament_1k","fan_zone"].includes(requestedMode)?requestedMode:"free";
 
 const $=id=>document.getElementById(id);
 
@@ -1260,6 +1260,10 @@ async function authenticateTelegram(){
   weeklyAccess=data.weekly_access===true;
   monthlyAccess=data.monthly_access===true;
   megaAccess=data.mega_access===true;
+  if(gameMode==="fan_zone"){
+   capacityStatus=data.fan_zone||null;
+   capacityAccess=capacityStatus?.has_access===true;
+  }
   if(gameMode==="tournament_10k"||gameMode==="tournament_1k"){
    capacityStatus=data.capacity_tournaments?.[gameMode]||null;
    capacityAccess=capacityStatus?.has_access===true;
@@ -1288,6 +1292,16 @@ async function authenticateTelegram(){
    }else{
     setAuthMessage("A confirmed KSh 35 M-Pesa Mega Tournament entry is required. Open the bot and choose 100K Mega Tournament.");
     startBtn.textContent="MEGA ENTRY REQUIRED";
+    startBtn.disabled=true;
+   }
+  }else if(gameMode==="fan_zone"){
+   if(capacityAccess){
+    setAuthMessage("Welcome "+playerName()+"! Your Fan Zone entry is confirmed.");
+    startBtn.textContent="START FAN ZONE";
+    startBtn.disabled=false;
+   }else{
+    setAuthMessage("A confirmed KSh 25 M-Pesa Fan Zone entry is required. Open the Telegram bot to join.");
+    startBtn.textContent="FAN ZONE ENTRY REQUIRED";
     startBtn.disabled=true;
    }
   }else if(gameMode==="tournament_10k"||gameMode==="tournament_1k"){

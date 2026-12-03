@@ -99,7 +99,9 @@ async def reconcile_stale_mpesa_payments(application=None):
                             text = (
                                 "🎉 M-PESA PAYMENT CONFIRMED BY SAFARICOM!\\n\\n"
                                 + (
-                                    "Your KSh 25 weekly tournament entry is now confirmed."
+                                    "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for top-three prize shares."
+                                    if outcome.get("payment_type") == "fan_zone"
+                                    else "Your KSh 25 weekly tournament entry is now confirmed."
                                     if outcome.get("payment_type") == "weekly_entry"
                                     else (
                                         "Your KSh 35 Mega Tournament membership is confirmed and counted toward the 100,000 target."
@@ -195,6 +197,17 @@ async def initiate_stk_push(telegram_id, phone, payment_type="monthly_membership
         amount = cfg["entry_kes"]
         reference = "NR" + cfg["slug"].upper()
         description = cfg["name"][:30]
+    elif payment_type == "fan_zone":
+        import fan_zone_tournament
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") == "finished":
+            raise ValueError("Fan Zone Tournament has finished and is closed.")
+        if fan_zone_tournament.has_access(telegram_id):
+            return {"already_active": True}
+        amount = fan_zone_tournament.ENTRY_KES
+        period_key = "fan-zone-current"
+        reference = "FANZONE"
+        description = "Fan Zone Tournament Entry"
     elif payment_type == "mega_tournament":
         import mega_tournament
         campaign = mega_tournament.get_status()
@@ -340,46 +353,29 @@ async def mpesa_callback(secret: str, request: Request):
         application = getattr(request.app.state, "bot_application", None)
         if application:
             try:
+                payment_type = result.get("payment_type")
+                confirmations = {
+                    "fan_zone": "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for the top-three prize shares.\\n\\n",
+                    "weekly_entry": "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\\n\\n",
+                    "mega_tournament": "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\\n\\n",
+                    "tournament_10k": "Your KSh 50 entry to the 10,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
+                    "tournament_1k": "Your KSh 50 entry to the 1,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
+                }
+                endings = {
+                    "weekly_entry": "Good luck in the weekly tournament!",
+                    "mega_tournament": "The Mega Tournament will unlock when the 100,000 paid-member target is reached.",
+                    "tournament_10k": "Good luck in the 10,000-player tournament!",
+                    "tournament_1k": "Good luck in the 1,000-player tournament!",
+                }
+                message = (
+                    "🎉 M-PESA PAYMENT CONFIRMED!\\n\\n"
+                    + confirmations.get(payment_type, "Your NEON RUSH ARENA payment is confirmed.\\n\\n")
+                    + f"Receipt: {result.get('receipt', 'confirmed')}\\n"
+                    + endings.get(payment_type, "Good luck!")
+                )
                 await application.bot.send_message(
                     chat_id=int(result["telegram_id"]),
-                    text=(
-                        "🎉 M-PESA PAYMENT CONFIRMED!\n\n"
-                        + (
-                            "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\n\n"
-                            if result.get("payment_type") == "weekly_entry"
-                            else (
-                                "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\n\n"
-                                if result.get("payment_type") == "mega_tournament"
-                                else (
-                                    "Your KSh 50 entry to the 10,000-player tournament is confirmed. You are eligible for its prizes.\n\n"
-                                    if result.get("payment_type") == "tournament_10k"
-                                    else (
-                                        "Your KSh 50 entry to the 1,000-player tournament is confirmed. You are eligible for its prizes.\n\n"
-                                        if result.get("payment_type") == "tournament_1k"
-                                        else "Your KSh 200 NEON RUSH ARENA monthly membership is now active until the end of this month.\n\n"
-                                    )
-                                )
-                            )
-                        )
-                        + f"Receipt: {result.get('receipt', 'confirmed')}\n"
-                        + (
-                            "Good luck in the weekly tournament!"
-                            if result.get("payment_type") == "weekly_entry"
-                            else (
-                                "The Mega Tournament will unlock when the 100,000 paid-member target is reached."
-                                if result.get("payment_type") == "mega_tournament"
-                                else (
-                                    "Good luck in the 10,000-player tournament!"
-                                    if result.get("payment_type") == "tournament_10k"
-                                    else (
-                                        "Good luck in the 1,000-player tournament!"
-                                        if result.get("payment_type") == "tournament_1k"
-                                        else "Good luck!"
-                                    )
-                                )
-                            )
-                        )
-                    ),
+                    text=message,
                 )
             except Exception:
                 logger.exception("Could not send M-Pesa confirmation to player.")

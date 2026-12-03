@@ -28,6 +28,7 @@ import database as db
 import notifications as notification_service
 import mega_tournament
 import capacity_tournaments
+import fan_zone_tournament
 from mpesa import initiate_stk_push
 from paypal_payments import create_paypal_order
 
@@ -147,20 +148,15 @@ def player_keyboard(uid):
             )
         ],
         [
-            InlineKeyboardButton("🏆 10,000-PLAYER TOURNAMENT — KSh 50", callback_data="capacity_info_tournament_10k")
+            InlineKeyboardButton("🏆 FAN ZONE TOURNAMENT — KSh 25", callback_data="fan_zone_info")
         ],
         [
             InlineKeyboardButton("🏆 1,000-PLAYER TOURNAMENT — KSh 50", callback_data="capacity_info_tournament_1k")
         ],
+        
         [
-            InlineKeyboardButton(
-                "🏆 100K MEGA TOURNAMENT — KSh 35",
-                callback_data="mega_info"
-            )
-        ],
-        [
-            InlineKeyboardButton("📊 10K LEADERBOARD", callback_data="capacity_leaderboard_tournament_10k"),
-            InlineKeyboardButton("📊 1K LEADERBOARD", callback_data="capacity_leaderboard_tournament_1k")
+            InlineKeyboardButton("📊 1K LEADERBOARD", callback_data="capacity_leaderboard_tournament_1k"),
+            InlineKeyboardButton("📊 FAN ZONE LEADERBOARD", callback_data="fan_zone_leaderboard")
         ],
         [
             InlineKeyboardButton(
@@ -491,6 +487,36 @@ async def send_weekly_invoice(update, context):
 # LEADERBOARDS
 # ============================================================
 
+async def fan_zone_information(update, context):
+    query = update.callback_query
+    await query.answer()
+    uid = query.from_user.id
+    status = fan_zone_tournament.get_status()
+    prizes = "\\n".join(f"{p['position']}. {p['share_percent']}% — KSh {p['amount_kes']:,}" for p in status["prizes"])
+    text = ("🏆 FAN ZONE TOURNAMENT\\n\\nEntry: KSh 25 by M-Pesa only. Play after payment confirmation.\\n"
+            f"Paid entries: {status['paid_members']:,} | Complimentary: {status['complimentary_members']:,}\\n"
+            f"Prize pool: KSh {status['prize_pool_kes']:,}\\n"
+            "Admin-granted entries are prize-eligible but do not add to the paid prize pool.\\n\\nTOP THREE\\n" + prizes)
+    rows = []
+    if status.get("status") == "active" and not fan_zone_tournament.has_access(uid):
+        rows.append([InlineKeyboardButton("📱 PAY KSh 25 WITH M-PESA", callback_data="fan_zone_mpesa")])
+    elif fan_zone_tournament.has_access(uid):
+        text += "\\n\\n✅ Entry confirmed."
+        rows.append([InlineKeyboardButton("🏁 PLAY FAN ZONE", web_app=WebAppInfo(url=f"{WEBAPP_URL}?mode=fan_zone"))])
+    await query.message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows) if rows else None)
+
+
+async def fan_zone_leaderboard_message(update, context):
+    query = update.callback_query
+    await query.answer()
+    rows = fan_zone_tournament.leaderboard(10)
+    lines = ["🏆 FAN ZONE LEADERBOARD", ""]
+    lines.extend(f"{i}. {html.escape(str(item.get('username') or item.get('telegram_id')))} — {int(item.get('score', 0)):,}" for i, item in enumerate(rows, 1))
+    if not rows:
+        lines.append("No verified scores yet.")
+    await query.message.reply_text("\\n".join(lines), parse_mode="HTML")
+
+
 async def capacity_tournament_information(update, context, kind):
     query = update.callback_query
     await query.answer()
@@ -673,6 +699,17 @@ async def request_mpesa_phone(update, context, payment_type="monthly_membership"
         context.user_data["awaiting_mpesa_phone"] = payment_type
         heading = "📱 " + cfg["name"].upper()
         price = "KSh 50"
+    elif payment_type == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") == "finished":
+            await query.message.reply_text("⛔ Fan Zone Tournament has finished.")
+            return
+        if fan_zone_tournament.has_access(uid):
+            await query.message.reply_text("✅ Your Fan Zone entry is already confirmed.")
+            return
+        context.user_data["awaiting_mpesa_phone"] = "fan_zone"
+        heading = "📱 FAN ZONE TOURNAMENT ENTRY"
+        price = "KSh 25"
     elif payment_type == "mega_tournament":
         campaign = mega_tournament.get_status()
         if campaign.get("status") == "finished":
@@ -719,8 +756,8 @@ async def mpesa_phone_message(update, context):
         if result.get("already_active"):
             await update.message.reply_text("✅ You already have access to this tournament period.")
         else:
-            amount_text = "KSh 50" if payment_type in ("tournament_10k", "tournament_1k") else ("KSh 25" if payment_type == "weekly_entry" else ("KSh 35" if payment_type == "mega_tournament" else "KSh 200"))
-            access_text = capacity_tournaments.TOURNAMENTS[payment_type]["name"] if payment_type in ("tournament_10k", "tournament_1k") else ("weekly tournament entry" if payment_type == "weekly_entry" else ("100K Mega Tournament entry" if payment_type == "mega_tournament" else "monthly membership"))
+            amount_text = "KSh 25" if payment_type == "fan_zone" else ("KSh 50" if payment_type in ("tournament_10k", "tournament_1k") else ("KSh 25" if payment_type == "weekly_entry" else ("KSh 35" if payment_type == "mega_tournament" else "KSh 200")))
+            access_text = "Fan Zone Tournament entry" if payment_type == "fan_zone" else (capacity_tournaments.TOURNAMENTS[payment_type]["name"] if payment_type in ("tournament_10k", "tournament_1k") else ("weekly tournament entry" if payment_type == "weekly_entry" else ("100K Mega Tournament entry" if payment_type == "mega_tournament" else "monthly membership")))
             await update.message.reply_text(
                 "📲 M-PESA request sent. " + result["customer_message"] + "\n\n"
                 f"Your {access_text} will activate only after Safaricom confirms the {amount_text} payment."
@@ -883,6 +920,15 @@ async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     elif query.data == "mega_info":
         await mega_tournament_information(update, context)
+
+    elif query.data == "fan_zone_info":
+        await fan_zone_information(update, context)
+
+    elif query.data == "fan_zone_mpesa":
+        await request_mpesa_phone(update, context, "fan_zone")
+
+    elif query.data == "fan_zone_leaderboard":
+        await fan_zone_leaderboard_message(update, context)
 
     elif query.data in ("capacity_info_tournament_10k", "capacity_info_tournament_1k"):
         await capacity_tournament_information(update, context, query.data.replace("capacity_info_", ""))

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 import database as db
 import mega_tournament
 import capacity_tournaments
+import fan_zone_tournament
 from paypal_payments import capture_and_grant, verify_webhook
 from race_engine import simulate_race
 from bot import build_application
@@ -872,6 +873,13 @@ def telegram_auth(
 
         "monthly_access": monthly_access,
         "mega_access": mega_access,
+        "fan_zone": {
+            "status": fan_zone_tournament.get_status().get("status", "active"),
+            "has_access": fan_zone_tournament.has_access(uid),
+            "paid_members": int(fan_zone_tournament.get_status().get("paid_members", 0)),
+            "complimentary_members": int(fan_zone_tournament.get_status().get("complimentary_members", 0)),
+            "prize_pool_kes": int(fan_zone_tournament.get_status().get("prize_pool_kes", 0)),
+        },
         "capacity_tournaments": {
             kind: {
                 "status": capacity_tournaments.get_status(kind).get("status", "waiting"),
@@ -943,6 +951,13 @@ def start_race(
         if not capacity_tournaments.has_access(mode, uid):
             raise HTTPException(status_code=403, detail="A confirmed tournament entry is required.")
         session = {"key": capacity_tournaments.TOURNAMENTS[mode]["session_key"]}
+    elif mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") != "active":
+            raise HTTPException(status_code=403, detail="Fan Zone Tournament has finished.")
+        if not fan_zone_tournament.has_access(uid):
+            raise HTTPException(status_code=403, detail="A confirmed Fan Zone entry is required.")
+        session = {"key": "fan-zone-current"}
     elif mode == "mega":
         campaign = mega_tournament.get_status()
         if campaign.get("status") != "active":
@@ -951,7 +966,7 @@ def start_race(
             raise HTTPException(status_code=403, detail="A confirmed KSh 35 Mega Tournament entry is required.")
         session = {"key": mega_tournament.SESSION_KEY}
     else:
-        raise HTTPException(status_code=400, detail="Race sessions are only available for weekly, monthly or mega tournaments.")
+        raise HTTPException(status_code=400, detail="Race sessions are only available for active tournament entries.")
 
     race_id = secrets.token_urlsafe(32)
     seed = secrets.randbits(32) or 1
@@ -1013,7 +1028,7 @@ def submit_score(
             "player": None,
         }
 
-    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k"):
+    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k", "fan_zone"):
         raise HTTPException(
             status_code=400,
             detail="Invalid game mode.",
@@ -1065,7 +1080,12 @@ def submit_score(
     verified_score = replay["score"]
     verified_duration = max(1, round(submission.ticks / 60))
 
-    if mode in ("tournament_10k", "tournament_1k"):
+    if mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") != "active" or not fan_zone_tournament.has_access(uid):
+            raise HTTPException(status_code=403, detail="Fan Zone entry is not active.")
+        session = {"key": "fan-zone-current"}
+    elif mode in ("tournament_10k", "tournament_1k"):
         campaign = capacity_tournaments.get_status(mode)
         if campaign.get("status") != "active":
             raise HTTPException(status_code=403, detail="This tournament has not started or has finished.")
@@ -1137,6 +1157,14 @@ def submit_score(
             for position, item in enumerate(ranked, start=1)
             if str(item.get("telegram_id")) == str(uid)
         ), None)
+    elif mode == "fan_zone":
+        ranked = fan_zone_tournament.leaderboard(1000)
+        data = [{**item, "rank": position, "display_name": item.get("username") or str(item.get("telegram_id"))}
+                for position, item in enumerate(ranked[:10], start=1)]
+        player = next(({"position": position, "rank": position, "score": item.get("score", 0)}
+                       for position, item in enumerate(ranked, start=1)
+                       if str(item.get("telegram_id")) == str(uid)),
+                      {"position": None, "score": 0, "display_name": None})
     elif mode == "mega":
         ranked = mega_tournament.leaderboard(100)
         leaderboard_data = [
@@ -1215,10 +1243,14 @@ def leaderboard(
         campaign = mega_tournament.get_status()
         session = {"key": mega_tournament.SESSION_KEY, "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
         has_access = mega_tournament.has_access(uid)
+    elif mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        session = {"key": "fan-zone-current", "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
+        has_access = fan_zone_tournament.has_access(uid)
     else:
         raise HTTPException(
             status_code=400,
-            detail="Leaderboard mode must be weekly, monthly or mega.",
+            detail="Leaderboard mode must be weekly, monthly, mega or fan_zone.",
         )
 
     if mode in ("tournament_10k", "tournament_1k"):
@@ -2514,6 +2546,68 @@ def admin_tournament(
 # ============================================================
 # ADMIN 10K AND 1K CAPACITY TOURNAMENTS
 # ============================================================
+
+@app.get("/api/admin/fan-zone")
+def admin_fan_zone(x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    require_admin(x_telegram_init_data)
+    status = fan_zone_tournament.get_status()
+    members = []
+    for snap in db.db().collection("fan_zone_members").stream():
+        item = snap.to_dict() or {}
+        uid = item.get("telegram_id") or snap.id
+        player = db.get_user(uid) or {}
+        members.append({**item, "telegram_id": str(uid), "username": player.get("username") or "",
+                        "first_name": player.get("first_name") or ""})
+    return json_safe({**status, "members": members, "leaderboard": fan_zone_tournament.leaderboard(1000)})
+
+
+@app.post("/api/admin/fan-zone/duration")
+def admin_set_fan_zone_duration(action: CapacityTournamentDurationAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    try:
+        status = fan_zone_tournament.set_duration(action.hours, admin["id"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    record_admin_action(admin["id"], "SET_FAN_ZONE_DURATION", None, f"Duration set to {action.hours} hours")
+    return json_safe({"success": True, **status})
+
+
+@app.post("/api/admin/fan-zone/members/grant")
+def admin_grant_fan_zone_member(action: AdminPlayerAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    uid = int(action.telegram_id)
+    if not db.get_user(uid):
+        raise HTTPException(status_code=404, detail="Player not found. Ask the player to open the game first.")
+    if not fan_zone_tournament.grant_admin_access(uid, admin["id"]):
+        raise HTTPException(status_code=409, detail="Player already has access or Fan Zone has finished.")
+    record_admin_action(admin["id"], "GRANT_FAN_ZONE", uid, "Complimentary, prize-eligible entry; excluded from paid prize pool.")
+    return {"success": True, "telegram_id": uid}
+
+
+@app.post("/api/admin/fan-zone/members/revoke")
+def admin_revoke_fan_zone_member(action: AdminPlayerAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    uid = str(int(action.telegram_id))
+    ref = db.db().collection("fan_zone_members").document(uid)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="Player has no Fan Zone access.")
+    member = snap.to_dict() or {}
+    if member.get("source") == "mpesa":
+        raise HTTPException(status_code=409, detail="Paid access cannot be revoked through this action.")
+    ref.delete()
+    status = fan_zone_tournament.get_status()
+    complimentary = max(0, int(status.get("complimentary_members", 0)) - 1)
+    paid = int(status.get("paid_members", 0))
+    db.db().collection("fan_zone_tournament").document("current").set({
+        "complimentary_members": complimentary,
+        "total_members": paid + complimentary}, merge=True)
+    record_admin_action(admin["id"], "REVOKE_FAN_ZONE", uid, "Complimentary access revoked.")
+    return {"success": True, "telegram_id": uid}
+
 
 @app.get("/api/admin/capacity-tournaments/{kind}")
 def admin_capacity_tournament(kind: str, x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
