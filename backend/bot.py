@@ -853,9 +853,9 @@ async def profile_message(update, context):
     user = db.get_user(uid) or {}
     profile = db.get_player_profile(uid, history_limit=5)
 
-    access_10k = capacity_tournaments.has_access("tournament_10k", uid)
+    # Only show the tournaments that are currently offered to players.
     access_1k = capacity_tournaments.has_access("tournament_1k", uid)
-    access_mega = mega_tournament.has_access(uid)
+    access_fan_zone = fan_zone_tournament.has_access(uid)
 
     def player_rank(rows):
         for position, item in enumerate(rows, start=1):
@@ -863,9 +863,8 @@ async def profile_message(update, context):
                 return position
         return None
 
-    rank_10k = player_rank(capacity_tournaments.leaderboard("tournament_10k", 1000))
     rank_1k = player_rank(capacity_tournaments.leaderboard("tournament_1k", 1000))
-    rank_mega = player_rank(mega_tournament.leaderboard(1000))
+    rank_fan_zone = player_rank(fan_zone_tournament.leaderboard(1000))
 
     achievements = profile.get("achievements") or []
     recent_games = profile.get("recent_games") or []
@@ -877,23 +876,21 @@ async def profile_message(update, context):
         f"Username: @{html.escape(str(user.get('username') or 'Not set'))}",
         f"Telegram ID: {uid}",
         "",
-        "📊 CAREER STATISTICS",
+        "📊 CAREER STATISTICS — ACTIVE GAME MODES",
         f"Races played: {profile.get('games_played', 0):,}",
         f"Total points: {profile.get('total_points', 0):,}",
         f"Personal best: {profile.get('personal_best', 0):,}",
-        f"10K tournament best: {profile.get('tournament_10k_best', 0):,}",
+        f"Free Daily best: {profile.get('free_best', 0):,}",
         f"1K tournament best: {profile.get('tournament_1k_best', 0):,}",
-        f"100K Mega best: {profile.get('mega_best', 0):,}",
+        f"Fan Zone best: {profile.get('fan_zone_best', 0):,}",
         "",
         "🏆 CURRENT TOURNAMENT RANKS",
-        f"10,000-player rank: #{rank_10k}" if rank_10k else "10,000-player rank: Not ranked yet",
         f"1,000-player rank: #{rank_1k}" if rank_1k else "1,000-player rank: Not ranked yet",
-        f"100K Mega rank: #{rank_mega}" if rank_mega else "100K Mega rank: Not ranked yet",
+        f"Fan Zone rank: #{rank_fan_zone}" if rank_fan_zone else "Fan Zone rank: Not ranked yet",
         "",
         "🔐 TOURNAMENT ACCESS",
-        f"10,000-player access: {'✅ Active' if access_10k else '❌ Not active'}",
         f"1,000-player access: {'✅ Active' if access_1k else '❌ Not active'}",
-        f"100K Mega access: {'✅ Active' if access_mega else '❌ Not active'}",
+        f"Fan Zone access: {'✅ Active' if access_fan_zone else '❌ Not active'}",
         "",
         "🎖 ACHIEVEMENTS",
         ", ".join(achievements) if achievements else "No achievements yet — complete your first race!",
@@ -902,19 +899,17 @@ async def profile_message(update, context):
     ]
 
     mode_labels = {
-        "tournament_10k": "10K Tournament",
+        "free": "Free Daily",
         "tournament_1k": "1K Tournament",
-        "mega": "100K Mega",
-        "weekly": "Archived weekly",
-        "monthly": "Archived monthly",
+        "fan_zone": "Fan Zone",
     }
     if recent_games:
         for game in recent_games:
             mode = str(game.get("mode") or "race")
-            label = mode_labels.get(mode, mode.replace("_", " ").title())
+            label = mode_labels.get(mode, "Active Game")
             lines.append(f"• {label}: {game.get('score', 0):,} points")
     else:
-        lines.append("No tournament races recorded yet.")
+        lines.append("No active-mode races recorded yet.")
 
     await query.message.reply_text("\n".join(lines))
 
