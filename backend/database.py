@@ -853,9 +853,9 @@ def create_mpesa_pending(internal_id, uid, phone, period_key,
     """Create a server-priced pending M-Pesa payment."""
     uid = _user_id(uid)
     is_weekly = payment_type == "weekly_entry"
-    if payment_type not in ("monthly_membership", "weekly_entry", "mega_tournament", "tournament_10k", "tournament_1k"):
+    if payment_type not in ("monthly_membership", "weekly_entry", "mega_tournament", "tournament_10k", "tournament_1k", "fan_zone"):
         raise ValueError("Unsupported M-Pesa payment type.")
-    amount = 25 if is_weekly else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
+    amount = 25 if is_weekly else (35 if payment_type == "mega_tournament" else (25 if payment_type == "fan_zone" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200)))
     fields = {
         "internal_id": internal_id,
         "telegram_id": uid,
@@ -867,7 +867,7 @@ def create_mpesa_pending(internal_id, uid, phone, period_key,
         "status": "pending",
         "created_at": timestamp(),
     }
-    fields["session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k") else "month_key"] = str(period_key)
+    fields["session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k", "fan_zone") else "month_key"] = str(period_key)
     _doc("mpesa_transactions", internal_id).set(fields)
     return True
 
@@ -1111,7 +1111,7 @@ def process_mpesa_query_result(internal_id, query_result):
         }
 
     payment_type = str(pending.get("payment_type") or "")
-    if payment_type not in ("weekly_entry", "monthly_membership", "mega_tournament", "tournament_10k", "tournament_1k"):
+    if payment_type not in ("weekly_entry", "monthly_membership", "mega_tournament", "tournament_10k", "tournament_1k", "fan_zone"):
         return {"processed": False, "reason": "unsupported_payment_type"}
     uid = str(pending.get("telegram_id") or "")
     amount = 25 if payment_type == "weekly_entry" else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
@@ -1131,6 +1131,11 @@ def process_mpesa_query_result(internal_id, query_result):
     if not period_key:
         return {"processed": False, "reason": "missing_period"}
 
+    if payment_type == "fan_zone":
+        payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
+        return fan_zone_tournament.confirm_mpesa_payment(uid, payment_id, None, internal_id)
+    if payment_type == "fan_zone":
+        return fan_zone_tournament.confirm_mpesa_payment(uid, payment_id, receipt, matches[0].id)
     if payment_type == "mega_tournament":
         import mega_tournament
         payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
@@ -1139,6 +1144,7 @@ def process_mpesa_query_result(internal_id, query_result):
         )
     if payment_type in ("tournament_10k", "tournament_1k"):
         import capacity_tournaments
+import fan_zone_tournament
         payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
         return capacity_tournaments.confirm_mpesa_payment(
             payment_type, internal_id, payment_id, None, checkout_id, "daraja_stk_query"
