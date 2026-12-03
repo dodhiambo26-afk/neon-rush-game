@@ -77,7 +77,8 @@ footer{text-align:center;color:#6f88a8;font-size:11px;padding:25px}
 <button class="active" data-page="overview">Overview</button>
 <button data-page="players">Players</button>
 <button data-page="entries">Tournament entries</button>
-<button data-page="capacityTournaments">10K &amp; 1K Tournaments</button>
+<button data-page="capacityTournaments">1K Tournament</button>
+<button data-page="fanZone">Fan Zone Tournament</button>
 <button data-page="grant">Add player</button>
 <button data-page="payments">Telegram Stars payments</button>
 <button data-page="mpesa">M-Pesa payments</button>
@@ -353,6 +354,20 @@ These actions do not charge Telegram Stars.
 </div>
 </section>
 
+<section id="fanZone">
+<h2>Fan Zone Tournament</h2>
+<div id="fanZoneStatus" class="panel">Loading Fan Zone...</div>
+<label>Running period in hours (1–720)</label>
+<input id="fanZoneDuration" type="number" min="1" max="720" value="24">
+<button class="action" onclick="setFanZoneDuration()">Save running period</button>
+<label>Player Telegram ID</label>
+<input id="fanZoneGrant" type="number" min="1" placeholder="Telegram ID">
+<button class="action" onclick="grantFanZone()">Grant complimentary entry</button>
+<input id="fanZoneRevoke" type="number" min="1" placeholder="Telegram ID to revoke">
+<button class="action danger" onclick="revokeFanZone()">Revoke complimentary entry</button>
+<div id="fanZoneMembers" class="panel">Members and standings appear here.</div>
+</section>
+
 <section id="megaTournament">
 <h2>100K Mega Tournament</h2>
 <div class="notice">
@@ -592,6 +607,7 @@ document.querySelectorAll("nav button").forEach(button=>{
    players:loadPlayers,
    entries:loadEntries,
    capacityTournaments:loadCapacityTournaments,
+   fanZone:loadFanZone,
    payments:loadPayments,
    mpesa:loadMpesaPayments,
     paypal:loadPaypalPayments,
@@ -1199,6 +1215,27 @@ async function releaseCapacityReservation(kind){
   document.getElementById("reservationTxn"+suffix).value="";
   await loadCapacityTournament(kind);
  }catch(e){showMessage("Could not release reservation: "+e.message);}
+}
+
+async function loadFanZone(){
+ try{
+  const d=await api("/api/admin/fan-zone");
+  document.getElementById("fanZoneStatus").innerHTML="<strong>Status: "+escapeHTML(String(d.status||"").toUpperCase())+"</strong><br>Paid entries: "+Number(d.paid_members||0)+"<br>Complimentary: "+Number(d.complimentary_members||0)+"<br>Paid prize pool: KSh "+Number(d.prize_pool_kes||0).toLocaleString("en-KE")+"<br>Prizes: "+(d.prizes||[]).map(p=>p.position+". "+p.share_percent+"% = KSh "+Number(p.amount_kes).toLocaleString("en-KE")).join(" | ")+"<br>Ends: "+escapeHTML(String(d.ends_at||"Not set"));
+  const members=d.members||[];
+  document.getElementById("fanZoneMembers").innerHTML=members.length?members.map(m=>escapeHTML(String(m.telegram_id))+" — "+escapeHTML(m.username||m.first_name||"Player")+" ("+escapeHTML(m.source||"")+")").join("<br>"):"No members yet.";
+ }catch(e){document.getElementById("fanZoneStatus").textContent="Could not load Fan Zone: "+e.message;}
+}
+async function setFanZoneDuration(){
+ try{const d=await api("/api/admin/fan-zone/duration","POST",{hours:Number(document.getElementById("fanZoneDuration").value)});showMessage(d.message||"Fan Zone duration saved.");loadFanZone();}
+ catch(e){showMessage(e.message,true);}
+}
+async function grantFanZone(){
+ try{const d=await api("/api/admin/fan-zone/members/grant","POST",{telegram_id:Number(document.getElementById("fanZoneGrant").value)});showMessage(d.message||"Complimentary entry granted.");loadFanZone();}
+ catch(e){showMessage(e.message,true);}
+}
+async function revokeFanZone(){
+ try{const d=await api("/api/admin/fan-zone/members/revoke","POST",{telegram_id:Number(document.getElementById("fanZoneRevoke").value)});showMessage(d.message||"Complimentary entry revoked.");loadFanZone();}
+ catch(e){showMessage(e.message,true);}
 }
 
 async function loadMegaTournament(){
