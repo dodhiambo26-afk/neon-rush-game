@@ -1275,6 +1275,18 @@ def leaderboard(
             for position, item in enumerate(ranked, start=1)
             if str(item.get("telegram_id")) == str(uid)
         ), {"position": None, "score": 0, "display_name": None})
+    elif mode == "fan_zone":
+        ranked = fan_zone_tournament.leaderboard(1000)
+        data = [
+            {**item, "rank": position,
+             "display_name": item.get("username") or str(item.get("telegram_id"))}
+            for position, item in enumerate(ranked[:10], start=1)
+        ]
+        player = next((
+            {"position": position, "rank": position, "score": item.get("score", 0)}
+            for position, item in enumerate(ranked, start=1)
+            if str(item.get("telegram_id")) == str(uid)
+        ), {"position": None, "rank": None, "score": 0, "display_name": None})
     else:
         data = build_leaderboard(mode, session["key"], 10)
         player = (
