@@ -1309,6 +1309,7 @@ def tournament_status(
     weekly = weekly_session()
     monthly = monthly_session()
     mega_campaign = mega_tournament.get_status()
+    fan_zone_status = fan_zone_tournament.get_status()
 
     weekly_entries = db.list_weekly_entries(weekly["key"])
     monthly_members = db.list_monthly_members(monthly["key"])
@@ -1371,6 +1372,14 @@ def tournament_status(
             "entry_price_kes": mega_tournament.ENTRY_KES,
             "started_at": mega_campaign.get("started_at"),
             "ends_at": mega_campaign.get("ends_at"),
+        },
+        "fan_zone": {
+            "status": fan_zone_status.get("status", "active"),
+            "paid_members": int(fan_zone_status.get("paid_members", 0)),
+            "complimentary_members": int(fan_zone_status.get("complimentary_members", 0)),
+            "total_members": int(fan_zone_status.get("total_members", 0)),
+            "prize_pool_kes": int(fan_zone_status.get("prize_pool_kes", 0)),
+            "has_access": fan_zone_tournament.has_access(uid),
         },
     }
 
