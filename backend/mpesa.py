@@ -97,7 +97,7 @@ async def reconcile_stale_mpesa_payments(application=None):
                     if outcome.get("success") and application and outcome.get("telegram_id"):
                         try:
                             text = (
-                                "🎉 M-PESA PAYMENT CONFIRMED BY SAFARICOM!\\n\\n"
+                                "🎉 M-PESA PAYMENT CONFIRMED BY SAFARICOM!\n\n"
                                 + (
                                     "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for top-three prize shares."
                                     if outcome.get("payment_type") == "fan_zone"
@@ -117,7 +117,7 @@ async def reconcile_stale_mpesa_payments(application=None):
                                         )
                                     )
                                 )
-                                + "\\n\\nYour payment was recovered automatically. "
+                                + "\n\nYour payment was recovered automatically. "
                                 "If the receipt is not yet displayed, it will be attached when Safaricom's callback arrives."
                             )
                             await application.bot.send_message(
@@ -355,11 +355,11 @@ async def mpesa_callback(secret: str, request: Request):
             try:
                 payment_type = result.get("payment_type")
                 confirmations = {
-                    "fan_zone": "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for the top-three prize shares.\\n\\n",
-                    "weekly_entry": "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\\n\\n",
-                    "mega_tournament": "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\\n\\n",
-                    "tournament_10k": "Your KSh 50 entry to the 10,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
-                    "tournament_1k": "Your KSh 50 entry to the 1,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
+                    "fan_zone": "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for the top-three prize shares.\n\n",
+                    "weekly_entry": "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\n\n",
+                    "mega_tournament": "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\n\n",
+                    "tournament_10k": "Your KSh 50 entry to the 10,000-player tournament is confirmed. You are eligible for its prizes.\n\n",
+                    "tournament_1k": "Your KSh 50 entry to the 1,000-player tournament is confirmed. You are eligible for its prizes.\n\n",
                 }
                 endings = {
                     "weekly_entry": "Good luck in the weekly tournament!",
@@ -368,9 +368,9 @@ async def mpesa_callback(secret: str, request: Request):
                     "tournament_1k": "Good luck in the 1,000-player tournament!",
                 }
                 message = (
-                    "🎉 M-PESA PAYMENT CONFIRMED!\\n\\n"
-                    + confirmations.get(payment_type, "Your NEON RUSH ARENA payment is confirmed.\\n\\n")
-                    + f"Receipt: {result.get('receipt', 'confirmed')}\\n"
+                    "🎉 M-PESA PAYMENT CONFIRMED!\n\n"
+                    + confirmations.get(payment_type, "Your NEON RUSH ARENA payment is confirmed.\n\n")
+                    + f"Receipt: {result.get('receipt', 'confirmed')}\n"
                     + endings.get(payment_type, "Good luck!")
                 )
                 await application.bot.send_message(
