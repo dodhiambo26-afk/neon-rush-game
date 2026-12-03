@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 import database as db
 import mega_tournament
 import capacity_tournaments
+import fan_zone_tournament
 from paypal_payments import capture_and_grant, verify_webhook
 from race_engine import simulate_race
 from bot import build_application
@@ -943,6 +944,13 @@ def start_race(
         if not capacity_tournaments.has_access(mode, uid):
             raise HTTPException(status_code=403, detail="A confirmed tournament entry is required.")
         session = {"key": capacity_tournaments.TOURNAMENTS[mode]["session_key"]}
+    elif mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") != "active":
+            raise HTTPException(status_code=403, detail="Fan Zone Tournament has finished.")
+        if not fan_zone_tournament.has_access(uid):
+            raise HTTPException(status_code=403, detail="A confirmed Fan Zone entry is required.")
+        session = {"key": "fan-zone-current"}
     elif mode == "mega":
         campaign = mega_tournament.get_status()
         if campaign.get("status") != "active":
@@ -951,7 +959,7 @@ def start_race(
             raise HTTPException(status_code=403, detail="A confirmed KSh 35 Mega Tournament entry is required.")
         session = {"key": mega_tournament.SESSION_KEY}
     else:
-        raise HTTPException(status_code=400, detail="Race sessions are only available for weekly, monthly or mega tournaments.")
+        raise HTTPException(status_code=400, detail="Race sessions are only available for active tournament entries.")
 
     race_id = secrets.token_urlsafe(32)
     seed = secrets.randbits(32) or 1
@@ -1013,7 +1021,7 @@ def submit_score(
             "player": None,
         }
 
-    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k"):
+    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k", "fan_zone"):
         raise HTTPException(
             status_code=400,
             detail="Invalid game mode.",
@@ -1065,7 +1073,12 @@ def submit_score(
     verified_score = replay["score"]
     verified_duration = max(1, round(submission.ticks / 60))
 
-    if mode in ("tournament_10k", "tournament_1k"):
+    if mode == "fan_zone":
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") != "active" or not fan_zone_tournament.has_access(uid):
+            raise HTTPException(status_code=403, detail="Fan Zone entry is not active.")
+        session = {"key": "fan-zone-current"}
+    elif mode in ("tournament_10k", "tournament_1k"):
         campaign = capacity_tournaments.get_status(mode)
         if campaign.get("status") != "active":
             raise HTTPException(status_code=403, detail="This tournament has not started or has finished.")
