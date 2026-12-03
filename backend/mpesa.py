@@ -195,6 +195,17 @@ async def initiate_stk_push(telegram_id, phone, payment_type="monthly_membership
         amount = cfg["entry_kes"]
         reference = "NR" + cfg["slug"].upper()
         description = cfg["name"][:30]
+    elif payment_type == "fan_zone":
+        import fan_zone_tournament
+        campaign = fan_zone_tournament.get_status()
+        if campaign.get("status") == "finished":
+            raise ValueError("Fan Zone Tournament has finished and is closed.")
+        if fan_zone_tournament.has_access(telegram_id):
+            return {"already_active": True}
+        amount = fan_zone_tournament.ENTRY_KES
+        period_key = "fan-zone-current"
+        reference = "FANZONE"
+        description = "Fan Zone Tournament Entry"
     elif payment_type == "mega_tournament":
         import mega_tournament
         campaign = mega_tournament.get_status()
