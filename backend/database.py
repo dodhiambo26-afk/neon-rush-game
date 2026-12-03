@@ -459,7 +459,7 @@ def save_verified_score_with_race_session(
     session_key = str(session_key)
     score = _as_int(score)
 
-    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k") or not race_id:
+    if mode not in ("weekly", "monthly", "mega", "tournament_10k", "tournament_1k", "fan_zone") or not race_id:
         return False
 
     race_ref = _doc("race_sessions", race_id)
@@ -717,7 +717,7 @@ def get_player_profile(uid, history_limit=5):
     """Return career statistics across legacy and current tournament modes."""
     uid = _user_id(uid)
     supported_modes = (
-        "weekly", "monthly", "tournament_10k", "tournament_1k", "mega"
+        "weekly", "monthly", "tournament_10k", "tournament_1k", "mega", "fan_zone"
     )
     rows = [
         row for row in _all("scores")
