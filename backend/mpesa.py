@@ -118,11 +118,31 @@ async def reconcile_stale_mpesa_payments(application=None):
                                 + "\\n\\nYour payment was recovered automatically. "
                                 "If the receipt is not yet displayed, it will be attached when Safaricom's callback arrives."
                             )
-                            await application.bot.send_message(
-                                chat_id=int(outcome["telegram_id"]),
-                                text=text,
-                            )
-                        except Exception:
+                            payment_type = result.get("payment_type")
+                confirmations = {
+                    "fan_zone": "Your KSh 25 Fan Zone entry is confirmed. You can now play and compete for the top-three prize shares.\\n\\n",
+                    "weekly_entry": "Your KSh 25 weekly tournament entry is now confirmed for this week's session.\\n\\n",
+                    "mega_tournament": "Your Mega Tournament payment is confirmed. Your unique paid membership has been counted toward the 100,000 target.\\n\\n",
+                    "tournament_10k": "Your KSh 50 entry to the 10,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
+                    "tournament_1k": "Your KSh 50 entry to the 1,000-player tournament is confirmed. You are eligible for its prizes.\\n\\n",
+                }
+                endings = {
+                    "weekly_entry": "Good luck in the weekly tournament!",
+                    "mega_tournament": "The Mega Tournament will unlock when the 100,000 paid-member target is reached.",
+                    "tournament_10k": "Good luck in the 10,000-player tournament!",
+                    "tournament_1k": "Good luck in the 1,000-player tournament!",
+                }
+                message = (
+                    "🎉 M-PESA PAYMENT CONFIRMED!\\n\\n"
+                    + confirmations.get(payment_type, "Your NEON RUSH ARENA payment is confirmed.\\n\\n")
+                    + f"Receipt: {result.get('receipt', 'confirmed')}\\n"
+                    + endings.get(payment_type, "Good luck!")
+                )
+                await application.bot.send_message(
+                    chat_id=int(result["telegram_id"]),
+                    text=message,
+                )
+            except Exception:
                             logger.exception("Could not send reconciled M-Pesa confirmation.")
                 except Exception:
                     logger.exception(
