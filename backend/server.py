@@ -2580,9 +2580,12 @@ def admin_revoke_fan_zone_member(action: AdminPlayerAction,
     if member.get("source") == "mpesa":
         raise HTTPException(status_code=409, detail="Paid access cannot be revoked through this action.")
     ref.delete()
+    status = fan_zone_tournament.get_status()
+    complimentary = max(0, int(status.get("complimentary_members", 0)) - 1)
+    paid = int(status.get("paid_members", 0))
     db.db().collection("fan_zone_tournament").document("current").set({
-        "complimentary_members": firestore.Increment(-1),
-        "total_members": firestore.Increment(-1)}, merge=True)
+        "complimentary_members": complimentary,
+        "total_members": paid + complimentary}, merge=True)
     record_admin_action(admin["id"], "REVOKE_FAN_ZONE", uid, "Complimentary access revoked.")
     return {"success": True, "telegram_id": uid}
 
