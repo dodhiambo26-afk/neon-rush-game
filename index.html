@@ -492,7 +492,7 @@ canvas{display:block;width:100vw;height:100vh}
 
   <h1>NEON RUSH <span>ARENA</span></h1>
   <p class="brand-tagline">RACE • COMPETE • CONQUER</p>
-  <p class="reward-banner">🏆 COMPETE IN THE 1,000-PLAYER, 10,000-PLAYER AND 100K MEGA TOURNAMENTS.<small>Final standings are reviewed before awards are confirmed. Cash payouts are handled separately and are not automatic.</small></p>
+  <p class="reward-banner">🏆 COMPETE IN THE 1,000-PLAYER TOURNAMENT AND FAN ZONE TOURNAMENT.<small>Choose your tournament, secure your entry and race for the prizes.</small></p>
 
   <p id="introText">Race through the neon highway. Avoid traffic, collect coins, diamonds and hearts, and beat your best score!</p>
 
@@ -1384,13 +1384,15 @@ async function loadTournamentPlayerCount(){
   const data=await response.json();
 
   const count=Number(
-   (gameMode==="tournament_10k"||gameMode==="tournament_1k")
-    ?data[gameMode]?.total_members
-    :(gameMode==="mega"
-      ?data.mega?.total_members
-      :(gameMode==="monthly"
-        ?data.monthly?.active_players
-        :data.weekly?.active_players))
+   gameMode==="fan_zone"
+    ?data.fan_zone?.total_members
+    :(gameMode==="tournament_10k"||gameMode==="tournament_1k")
+      ?data[gameMode]?.total_members
+      :(gameMode==="mega"
+        ?data.mega?.total_members
+        :(gameMode==="monthly"
+          ?data.monthly?.active_players
+          :data.weekly?.active_players))
   )||0;
 
   const formattedCount=count.toLocaleString();
@@ -1413,8 +1415,11 @@ async function loadTournamentPlayerCount(){
   const menuLabel=$("menuActivePlayers");
 
   if(menuLabel){
-   menuLabel.firstChild.textContent=
-    "👥 "+(gameMode==="mega"?"MEGA TOURNAMENT PLAYERS":gameMode.toUpperCase()+" PLAYERS")+": ";
+   const playerLabel=gameMode==="fan_zone"?"FAN ZONE PLAYERS":
+    gameMode==="tournament_1k"?"1,000-PLAYER TOURNAMENT PLAYERS":
+    gameMode==="tournament_10k"?"10,000-PLAYER TOURNAMENT PLAYERS":
+    gameMode==="mega"?"MEGA TOURNAMENT PLAYERS":gameMode.toUpperCase()+" PLAYERS";
+   menuLabel.firstChild.textContent="👥 "+playerLabel+": ";
   }
 
  }catch(error){
