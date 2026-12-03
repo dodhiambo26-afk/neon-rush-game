@@ -873,6 +873,13 @@ def telegram_auth(
 
         "monthly_access": monthly_access,
         "mega_access": mega_access,
+        "fan_zone": {
+            "status": fan_zone_tournament.get_status().get("status", "active"),
+            "has_access": fan_zone_tournament.has_access(uid),
+            "paid_members": int(fan_zone_tournament.get_status().get("paid_members", 0)),
+            "complimentary_members": int(fan_zone_tournament.get_status().get("complimentary_members", 0)),
+            "prize_pool_kes": int(fan_zone_tournament.get_status().get("prize_pool_kes", 0)),
+        },
         "capacity_tournaments": {
             kind: {
                 "status": capacity_tournaments.get_status(kind).get("status", "waiting"),
