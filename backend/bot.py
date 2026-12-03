@@ -880,7 +880,6 @@ async def profile_message(update, context):
         f"Races played: {profile.get('games_played', 0):,}",
         f"Total points: {profile.get('total_points', 0):,}",
         f"Personal best: {profile.get('personal_best', 0):,}",
-        f"Free Daily best: {profile.get('free_best', 0):,}",
         f"1K tournament best: {profile.get('tournament_1k_best', 0):,}",
         f"Fan Zone best: {profile.get('fan_zone_best', 0):,}",
         "",
@@ -899,7 +898,6 @@ async def profile_message(update, context):
     ]
 
     mode_labels = {
-        "free": "Free Daily",
         "tournament_1k": "1K Tournament",
         "fan_zone": "Fan Zone",
     }
