@@ -716,7 +716,7 @@ def get_leaderboard(mode="weekly", session_key=None, limit=100):
 def get_player_profile(uid, history_limit=5):
     """Return player statistics for active game modes only; retain legacy records in storage."""
     uid = _user_id(uid)
-    active_modes = ("free", "tournament_1k", "fan_zone")
+    active_modes = ("tournament_1k", "fan_zone")
     rows = [
         row for row in _all("scores")
         if str(row.get("telegram_id")) == uid
@@ -759,7 +759,6 @@ def get_player_profile(uid, history_limit=5):
         "games_played": total_games,
         "total_points": sum(_as_int(row.get("score")) for row in rows),
         "personal_best": best(rows),
-        "free_best": best(mode_rows("free")),
         "tournament_1k_best": best(mode_rows("tournament_1k")),
         "fan_zone_best": best(mode_rows("fan_zone")),
         "achievements": achievements,
