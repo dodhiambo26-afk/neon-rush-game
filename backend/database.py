@@ -1114,7 +1114,7 @@ def process_mpesa_query_result(internal_id, query_result):
     if payment_type not in ("weekly_entry", "monthly_membership", "mega_tournament", "tournament_10k", "tournament_1k", "fan_zone"):
         return {"processed": False, "reason": "unsupported_payment_type"}
     uid = str(pending.get("telegram_id") or "")
-    amount = 25 if payment_type == "weekly_entry" else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
+    amount = 25 if payment_type in ("weekly_entry", "fan_zone") else (35 if payment_type == "mega_tournament" else (50 if payment_type in ("tournament_10k", "tournament_1k") else 200))
     if _as_int(pending.get("amount")) != amount or not uid:
         pending_ref.set({
             "status": "review_required",
@@ -1126,16 +1126,15 @@ def process_mpesa_query_result(internal_id, query_result):
 
     is_weekly = payment_type == "weekly_entry"
     period_key = str(
-        pending.get("session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k") else "month_key") or ""
+        pending.get("session_key" if is_weekly or payment_type in ("mega_tournament", "tournament_10k", "tournament_1k", "fan_zone") else "month_key") or ""
     )
     if not period_key:
         return {"processed": False, "reason": "missing_period"}
 
     if payment_type == "fan_zone":
+        import fan_zone_tournament
         payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
         return fan_zone_tournament.confirm_mpesa_payment(uid, payment_id, None, internal_id)
-    if payment_type == "fan_zone":
-        return fan_zone_tournament.confirm_mpesa_payment(uid, payment_id, receipt, matches[0].id)
     if payment_type == "mega_tournament":
         import mega_tournament
         payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
@@ -1144,7 +1143,6 @@ def process_mpesa_query_result(internal_id, query_result):
         )
     if payment_type in ("tournament_10k", "tournament_1k"):
         import capacity_tournaments
-import fan_zone_tournament
         payment_id = "mpesa_reconciled_" + str(pending.get("internal_id") or internal_id)
         return capacity_tournaments.confirm_mpesa_payment(
             payment_type, internal_id, payment_id, None, checkout_id, "daraja_stk_query"
@@ -1427,6 +1425,11 @@ def process_mpesa_callback(payload):
 
     payment_id = "mpesa_" + receipt
     payment_ref = _doc("payments", payment_id)
+    if payment_type == "fan_zone":
+        import fan_zone_tournament
+        return fan_zone_tournament.confirm_mpesa_payment(
+            pending.get("telegram_id"), payment_id, receipt, matches[0].id
+        )
     if payment_type == "mega_tournament":
         import mega_tournament
         return mega_tournament.confirm_mpesa_payment(
