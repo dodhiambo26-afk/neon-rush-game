@@ -2528,6 +2528,65 @@ def admin_tournament(
 # ADMIN 10K AND 1K CAPACITY TOURNAMENTS
 # ============================================================
 
+@app.get("/api/admin/fan-zone")
+def admin_fan_zone(x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    require_admin(x_telegram_init_data)
+    status = fan_zone_tournament.get_status()
+    members = []
+    for snap in db.db().collection("fan_zone_members").stream():
+        item = snap.to_dict() or {}
+        uid = item.get("telegram_id") or snap.id
+        player = db.get_user(uid) or {}
+        members.append({**item, "telegram_id": str(uid), "username": player.get("username") or "",
+                        "first_name": player.get("first_name") or ""})
+    return json_safe({**status, "members": members, "leaderboard": fan_zone_tournament.leaderboard(1000)})
+
+
+@app.post("/api/admin/fan-zone/duration")
+def admin_set_fan_zone_duration(action: CapacityTournamentDurationAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    try:
+        status = fan_zone_tournament.set_duration(action.hours, admin["id"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    record_admin_action(admin["id"], "SET_FAN_ZONE_DURATION", None, f"Duration set to {action.hours} hours")
+    return json_safe({"success": True, **status})
+
+
+@app.post("/api/admin/fan-zone/members/grant")
+def admin_grant_fan_zone_member(action: AdminPlayerAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    uid = int(action.telegram_id)
+    if not db.get_user(uid):
+        raise HTTPException(status_code=404, detail="Player not found. Ask the player to open the game first.")
+    if not fan_zone_tournament.grant_admin_access(uid, admin["id"]):
+        raise HTTPException(status_code=409, detail="Player already has access or Fan Zone has finished.")
+    record_admin_action(admin["id"], "GRANT_FAN_ZONE", uid, "Complimentary, prize-eligible entry; excluded from paid prize pool.")
+    return {"success": True, "telegram_id": uid}
+
+
+@app.post("/api/admin/fan-zone/members/revoke")
+def admin_revoke_fan_zone_member(action: AdminPlayerAction,
+    x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    admin = require_admin(x_telegram_init_data)
+    uid = str(int(action.telegram_id))
+    ref = db.db().collection("fan_zone_members").document(uid)
+    snap = ref.get()
+    if not snap.exists:
+        raise HTTPException(status_code=404, detail="Player has no Fan Zone access.")
+    member = snap.to_dict() or {}
+    if member.get("source") == "mpesa":
+        raise HTTPException(status_code=409, detail="Paid access cannot be revoked through this action.")
+    ref.delete()
+    db.db().collection("fan_zone_tournament").document("current").set({
+        "complimentary_members": firestore.Increment(-1),
+        "total_members": firestore.Increment(-1)}, merge=True)
+    record_admin_action(admin["id"], "REVOKE_FAN_ZONE", uid, "Complimentary access revoked.")
+    return {"success": True, "telegram_id": uid}
+
+
 @app.get("/api/admin/capacity-tournaments/{kind}")
 def admin_capacity_tournament(kind: str, x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
     require_admin(x_telegram_init_data)
