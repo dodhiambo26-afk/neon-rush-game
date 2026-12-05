@@ -957,7 +957,7 @@ def start_race(
             raise HTTPException(status_code=403, detail="Fan Zone Tournament has finished.")
         if not fan_zone_tournament.has_access(uid):
             raise HTTPException(status_code=403, detail="A confirmed Fan Zone entry is required.")
-        session = {"key": "fan-zone-current"}
+        session = {"key": fan_zone_tournament.SESSION_KEY}
     elif mode == "mega":
         campaign = mega_tournament.get_status()
         if campaign.get("status") != "active":
@@ -1253,7 +1253,7 @@ def leaderboard(
     else:
         raise HTTPException(
             status_code=400,
-            detail="Leaderboard mode must be weekly, monthly, mega or fan_zone.",
+            detail="Leaderboard mode must be weekly, monthly, mega, tournament_10k, tournament_1k or fan_zone.",
         )
 
     if mode in ("tournament_10k", "tournament_1k"):
