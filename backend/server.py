@@ -1084,7 +1084,7 @@ def submit_score(
         campaign = fan_zone_tournament.get_status()
         if campaign.get("status") != "active" or not fan_zone_tournament.has_access(uid):
             raise HTTPException(status_code=403, detail="Fan Zone entry is not active.")
-        session = {"key": "fan-zone-current"}
+        session = {"key": fan_zone_tournament.SESSION_KEY}
     elif mode in ("tournament_10k", "tournament_1k"):
         campaign = capacity_tournaments.get_status(mode)
         if campaign.get("status") != "active":
@@ -1248,7 +1248,7 @@ def leaderboard(
         has_access = mega_tournament.has_access(uid)
     elif mode == "fan_zone":
         campaign = fan_zone_tournament.get_status()
-        session = {"key": "fan-zone-current", "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
+        session = {"key": fan_zone_tournament.SESSION_KEY, "status": campaign.get("status"), "ends_at": campaign.get("ends_at")}
         has_access = fan_zone_tournament.has_access(uid)
     else:
         raise HTTPException(
