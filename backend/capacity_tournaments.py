@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from firebase_admin import firestore
 import database as db
+from leaderboard_utils import rank_best_verified_scores
 
 TOURNAMENTS = {
     "tournament_10k": {
@@ -395,49 +396,20 @@ def list_members(kind, limit=10000):
 
 def leaderboard(kind, limit=100):
     cfg = _config(kind)
-    best_by_player = {}
-    # Only scores replayed and verified by the server can determine cash prizes.
-    # Keep a single equality query to avoid a composite Firestore index.
-    for snap in db.db().collection("scores").where("mode", "==", str(kind)).stream():
-        item = snap.to_dict() or {}
-        uid = str(item.get("telegram_id") or "").strip()
-        if (
-            not uid
-            or str(item.get("session_key")) != cfg["session_key"]
-            or item.get("verification_status") != "server_replayed"
-            or db.is_banned(uid)
-            # Revoked/non-admitted players must never rank for prizes.
-            or not has_access(kind, uid)
-        ):
-            continue
-        try:
-            score = int(item.get("score", 0))
-        except (ValueError, TypeError):
-            continue
-        recorded = item.get("created_at")
-        if isinstance(recorded, datetime):
-            if recorded.tzinfo is None:
-                recorded = recorded.replace(tzinfo=timezone.utc)
-            timestamp = recorded.timestamp()
-        else:
-            timestamp = float("inf")
-        existing = best_by_player.get(uid)
-        if existing is None or score > existing["_rank_score"] or (
-            score == existing["_rank_score"] and timestamp < existing["_rank_time"]
-        ):
-            item["_rank_score"] = score
-            item["_rank_time"] = timestamp
-            best_by_player[uid] = item
-    rows = list(best_by_player.values())
-    rows.sort(key=lambda item: (
-        -int(item.get("_rank_score", 0)),
-        item.get("_rank_time", float("inf")),
-        str(item.get("telegram_id", "")),
-    ))
-    for item in rows:
-        item.pop("_rank_score", None)
-        item.pop("_rank_time", None)
-    return rows[:max(1, min(1000, int(limit)))]
+    # Both capacity tournaments use the same shared best-verified ranking
+    # algorithm as Fan Zone. Only server-replayed scores from this tournament
+    # session and currently admitted, non-banned players can rank.
+    scores = (
+        snap.to_dict() or {}
+        for snap in db.db().collection("scores").where("mode", "==", str(kind)).stream()
+    )
+    return rank_best_verified_scores(
+        scores,
+        cfg["session_key"],
+        lambda uid: not db.is_banned(uid) and has_access(kind, uid),
+        limit,
+    )
+
 
 def confirm_stars_payment(kind, uid, telegram_charge_id, provider_charge_id, amount, reservation_id=None):
     cfg = _config(kind)
