@@ -7,8 +7,10 @@ Admin-granted entries are eligible to rank but do not increase the paid pool.
 from datetime import datetime, timedelta, timezone
 from firebase_admin import firestore
 import database as db
+from leaderboard_utils import rank_best_verified_scores
 
 KIND = "fan_zone"
+SESSION_KEY = "fan-zone-current"
 ENTRY_KES = 25
 PRIZE_SHARES = (25, 15, 10)
 
@@ -146,17 +148,15 @@ def confirm_mpesa_payment(uid, payment_id, receipt, pending_id):
 
 
 def leaderboard(limit=100):
-    best = {}
-    for snap in db.db().collection("scores").where("mode", "==", KIND).stream():
-        item = snap.to_dict() or {}
-        uid = str(item.get("telegram_id") or "")
-        if not uid or not has_access(uid) or db.is_banned(uid):
-            continue
-        try:
-            score = int(item.get("score", 0))
-        except (TypeError, ValueError):
-            continue
-        if uid not in best or score > int(best[uid].get("score", 0)):
-            best[uid] = item
-    rows = sorted(best.values(), key=lambda x: -int(x.get("score", 0)))
-    return rows[:max(1, min(1000, int(limit)))]
+    # Match the capacity tournaments exactly: one best server-replayed score
+    # per admitted player, with earliest verified achievement winning ties.
+    scores = (
+        snap.to_dict() or {}
+        for snap in db.db().collection("scores").where("mode", "==", KIND).stream()
+    )
+    return rank_best_verified_scores(
+        scores,
+        SESSION_KEY,
+        lambda uid: not db.is_banned(uid) and has_access(uid),
+        limit,
+    )
