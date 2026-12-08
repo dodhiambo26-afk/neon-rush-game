@@ -14,6 +14,16 @@ class DeterministicRaceTests(unittest.TestCase):
         second = simulate_race(123456789, inputs, 5000)
         self.assertEqual(first, second)
 
+    def test_races_longer_than_two_minutes_are_allowed(self):
+        # 7,201 ticks is just over two minutes at 60 ticks/second.
+        result = simulate_race(123, [], 7201)
+        self.assertIn("score", result)
+        self.assertIn("ticks", result)
+
+    def test_two_hour_tick_limit_is_enforced(self):
+        with self.assertRaises(ValueError):
+            simulate_race(123, [], 432001)
+
     def test_different_seeds_produce_different_random_streams(self):
         first = XorShift32(123456789).random()
         second = XorShift32(987654321).random()
