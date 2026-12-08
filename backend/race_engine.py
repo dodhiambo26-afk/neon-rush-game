@@ -10,7 +10,8 @@ VIRTUAL_HEIGHT = 844
 PLAYER_Y = VIRTUAL_HEIGHT * 0.78
 MAX_TRAFFIC = 4
 MAX_PICKUPS = 4
-MAX_TICKS = 60 * 60 * 2
+# Tournament ticks run at 60 ticks/second; allow the API's full two-hour session.
+MAX_TICKS = 60 * 60 * 2 * 60
 
 
 class XorShift32:
